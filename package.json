@@ -7,7 +7,11 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run dev --workspaces --if-present",
+    "predev": "bash -c 'redis-cli ping > /dev/null 2>&1 || (echo \"Starting Redis...\" && redis-server --daemonize yes && sleep 2)'",
+    "dev": "concurrently -n \"FE,BE,WORKER\" -c \"cyan,magenta,green\" \"npm run dev:frontend\" \"npm run dev:backend\" \"npm run dev:worker\"",
+    "dev:frontend": "cd apps/frontend && npm run dev",
+    "dev:backend": "cd apps/backend && source venv/bin/activate && uvicorn api.main:app --reload --host 0.0.0.0 --port 8000",
+    "dev:worker": "cd apps/backend && source venv/bin/activate && OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES rq worker --with-scheduler",
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present"

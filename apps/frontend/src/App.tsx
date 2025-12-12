@@ -33,6 +33,17 @@ function Home() {
   const [error, setError] = useState<string | null>(null)
   const [jobStatus, setJobStatus] = useState<any>(null)
 
+  // Update page title based on state
+  useEffect(() => {
+    if (jobStatus?.result?.repo) {
+      document.title = `${jobStatus.result.repo} - Commit Chronicles`
+    } else if (loading) {
+      document.title = 'Analyzing... - Commit Chronicles'
+    } else {
+      document.title = 'Commit Chronicles - Transform Git History into Epic Narratives'
+    }
+  }, [jobStatus, loading])
+
   // Poll for job status
   useEffect(() => {
     if (!result?.job_id) return
@@ -154,9 +165,9 @@ function Home() {
 
         {result && (
           <div className="mt-4">
-            <div className={`alert ${jobStatus?.status === 'failed' ? 'alert-danger' : jobStatus?.status === 'finished' ? 'alert-success' : 'alert-info'}`} role="alert">
+            <div className={`alert ${jobStatus?.status === 'failed' || jobStatus?.result?.success === false ? 'alert-danger' : jobStatus?.status === 'finished' ? 'alert-success' : 'alert-info'}`} role="alert">
               <h5 className="alert-heading">
-                {jobStatus?.status === 'failed' ? '❌ Analysis Failed' : 
+                {jobStatus?.status === 'failed' || jobStatus?.result?.success === false ? '❌ Analysis Failed' : 
                  jobStatus?.status === 'finished' ? '✅ Analysis Complete!' : 
                  '⏳ Analyzing Repository...'}
               </h5>
@@ -172,10 +183,32 @@ function Home() {
                 </div>
               )}
               
-              {jobStatus?.error && (
-                <div className="mt-2">
-                  <strong>Error:</strong>
-                  <pre className="mt-1 mb-0 text-danger">{jobStatus.error}</pre>
+              {/* Display errors from either jobStatus.error or jobStatus.result.error */}
+              {(jobStatus?.error || jobStatus?.result?.error) && (
+                <div className="mt-3 p-3 bg-light border border-danger rounded">
+                  <div className="d-flex align-items-start">
+                    <span className="fs-3 me-3">⚠️</span>
+                    <div className="flex-grow-1">
+                      <h6 className="text-danger mb-2">Error Details:</h6>
+                      <pre className="mb-0 text-danger small" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                        {jobStatus?.error || jobStatus?.result?.error}
+                      </pre>
+                      {(jobStatus?.result?.error?.includes('rate limit') || jobStatus?.error?.includes('rate limit')) && (
+                        <div className="mt-3 alert alert-warning mb-0">
+                          <strong>💡 GitHub Rate Limit Exceeded</strong>
+                          <p className="mb-2 small">The GitHub API has rate limits:</p>
+                          <ul className="small mb-2">
+                            <li><strong>Unauthenticated:</strong> 60 requests/hour</li>
+                            <li><strong>Authenticated:</strong> 5,000 requests/hour</li>
+                          </ul>
+                          <p className="mb-0 small">
+                            <strong>Solution:</strong> Add a GitHub Personal Access Token to increase your rate limit.
+                            Set <code>GITHUB_TOKEN</code> in your backend .env file.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
               )}
               
@@ -306,6 +339,367 @@ function AnalysisResults({ data }: { data: any }) {
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* PR Analytics */}
+      {analysis.prs_per_month && analysis.prs_per_month.length > 0 && (
+        <div className="card mb-4 border-0 shadow-lg">
+          <div className="card-header text-white position-relative overflow-hidden" style={{
+            background: 'linear-gradient(135deg, #11998e 0%, #38ef7d 100%)',
+            padding: '1.5rem'
+          }}>
+            <div className="position-relative" style={{ zIndex: 1 }}>
+              <h4 className="mb-1">
+                <span className="me-2">🔀</span>
+                Pull Request Analytics
+              </h4>
+              <small className="opacity-75">Track PR activity and top contributors</small>
+            </div>
+            <div className="position-absolute" style={{
+              top: '-20px',
+              right: '-20px',
+              fontSize: '120px',
+              opacity: 0.1
+            }}>
+              🚀
+            </div>
+          </div>
+          <div className="card-body p-4">
+            {/* Summary Cards */}
+            <div className="row g-3 mb-4">
+              <div className="col-md-4">
+                <div className="p-3 rounded" style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}>
+                  <div className="text-white text-center">
+                    <div className="fs-2 mb-2">🎯</div>
+                    <h3 className="h2 fw-bold text-white">{analysis.total_prs || 0}</h3>
+                    <p className="mb-0 opacity-75">Total PRs</p>
+                  </div>
+                </div>
+              </div>
+              <div className="col-md-4">
+                <div className="p-3 rounded" style={{ background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)' }}>
+                  <div className="text-white text-center">
+                    <div className="fs-2 mb-2">📊</div>
+                    <h3 className="h2 fw-bold text-white">{analysis.prs_per_month.length}</h3>
+                    <p className="mb-0 opacity-75">Active Months</p>
+                  </div>
+                </div>
+              </div>
+              <div className="col-md-4">
+                <div className="p-3 rounded" style={{ background: 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)' }}>
+                  <div className="text-white text-center">
+                    <div className="fs-2 mb-2">📈</div>
+                    <h3 className="h2 fw-bold text-white">
+                      {analysis.total_prs && analysis.prs_per_month.length 
+                        ? Math.round(analysis.total_prs / analysis.prs_per_month.length)
+                        : 0}
+                    </h3>
+                    <p className="mb-0 opacity-75">Avg PRs/Month</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* PRs Per Month Chart */}
+            <div className="mb-4">
+              <h5 className="mb-3">
+                <span className="me-2">📅</span>
+                PRs Per Month
+              </h5>
+              <div className="pr-timeline">
+                {analysis.prs_per_month.map((period: any, idx: number) => {
+                  const maxPRs = Math.max(...analysis.prs_per_month.map((p: any) => p.prs))
+                  const percentage = (period.prs / maxPRs) * 100
+                  
+                  return (
+                    <div 
+                      key={idx} 
+                      className="mb-3"
+                      style={{
+                        animation: `fadeIn 0.5s ease-out ${idx * 0.1}s both`
+                      }}
+                    >
+                      <div className="d-flex align-items-center justify-content-between mb-2">
+                        <span className="badge bg-success" style={{ minWidth: '100px' }}>
+                          {period.month}
+                        </span>
+                        <span className="fw-bold text-success">
+                          {period.prs} PR{period.prs !== 1 ? 's' : ''}
+                        </span>
+                      </div>
+                      <div className="position-relative" style={{ height: '30px' }}>
+                        <div 
+                          className="rounded-3"
+                          style={{ 
+                            height: '100%',
+                            width: `${Math.max(percentage, 5)}%`,
+                            background: 'linear-gradient(90deg, #11998e, #38ef7d)',
+                            boxShadow: '0 2px 8px rgba(17, 153, 142, 0.3)',
+                            transition: 'all 0.6s ease',
+                            display: 'flex',
+                            alignItems: 'center',
+                            paddingLeft: '10px'
+                          }}
+                        >
+                          <span className="text-white small fw-bold">
+                            {percentage.toFixed(0)}%
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Top PR Contributors */}
+            {analysis.top_pr_contributors && analysis.top_pr_contributors.length > 0 && (
+              <div>
+                <h5 className="mb-3">
+                  <span className="me-2">🌟</span>
+                  Top PR Contributors
+                </h5>
+                <div className="row g-3">
+                  {analysis.top_pr_contributors.slice(0, 10).map((contributor: any, idx: number) => (
+                    <div key={idx} className="col-md-6">
+                      <div className={`d-flex align-items-center p-3 rounded ${
+                        idx === 0 ? 'bg-success bg-opacity-10 border border-success' :
+                        idx === 1 ? 'bg-info bg-opacity-10 border border-info' :
+                        idx === 2 ? 'bg-warning bg-opacity-10 border border-warning' :
+                        'bg-light'
+                      }`}>
+                        <div className="fs-1 me-3">
+                          {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : '🔀'}
+                        </div>
+                        <div className="flex-grow-1">
+                          <div className="fw-bold">{contributor.name}</div>
+                          <div className="text-muted small">
+                            {contributor.prs} PR{contributor.prs !== 1 ? 's' : ''}
+                          </div>
+                        </div>
+                        <div className="progress" style={{ width: '100px', height: '8px' }}>
+                          <div 
+                            className={`progress-bar ${
+                              idx === 0 ? 'bg-success' :
+                              idx === 1 ? 'bg-info' :
+                              idx === 2 ? 'bg-warning' :
+                              'bg-secondary'
+                            }`}
+                            style={{ width: `${(contributor.prs / analysis.top_pr_contributors[0].prs) * 100}%` }}
+                          ></div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Advanced PR Metrics - Last 3 Months */}
+      {analysis.prs_last_3_months !== undefined && (
+        <div className="card mb-4 border-0 shadow-lg">
+          <div className="card-header text-white position-relative overflow-hidden" style={{
+            background: 'linear-gradient(135deg, #2193b0 0%, #6dd5ed 100%)',
+            padding: '1.5rem'
+          }}>
+            <div className="position-relative" style={{ zIndex: 1 }}>
+              <h4 className="mb-1">
+                <span className="me-2">📊</span>
+                Advanced PR Metrics (Last 3 Months)
+              </h4>
+              <small className="opacity-75">Deep dive into PR frequency, code changes, and merge times</small>
+            </div>
+            <div className="position-absolute" style={{
+              top: '-20px',
+              right: '-20px',
+              fontSize: '120px',
+              opacity: 0.1
+            }}>
+              ⚡
+            </div>
+          </div>
+          <div className="card-body p-4">
+            {/* Info Alert */}
+            {analysis.prs_last_3_months === 0 && (
+              <div className="alert alert-info mb-4" role="alert">
+                <div className="d-flex align-items-center">
+                  <span className="fs-4 me-2">ℹ️</span>
+                  <div>
+                    <strong>Loading PR Data...</strong>
+                    <div className="small">Fetching detailed PR statistics from GitHub API. This may take 30-60 seconds for active repositories.</div>
+                  </div>
+                </div>
+              </div>
+            )}
+            
+            {/* Key Metrics Row */}
+            <div className="row g-3 mb-4">
+              <div className="col-md-3">
+                <div className="text-center p-3 rounded" style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}>
+                  <div className="fs-2 text-white mb-2">📋</div>
+                  <h4 className="fw-bold text-white mb-1">{analysis.prs_last_3_months || 0}</h4>
+                  <small className="text-white opacity-75">PRs (3 Months)</small>
+                </div>
+              </div>
+              <div className="col-md-3">
+                <div className="text-center p-3 rounded" style={{ background: 'linear-gradient(135deg, #11998e 0%, #38ef7d 100%)' }}>
+                  <div className="fs-2 text-white mb-2">➕</div>
+                  <h4 className="fw-bold text-white mb-1">{analysis.total_additions?.toLocaleString() || 0}</h4>
+                  <small className="text-white opacity-75">Lines Added</small>
+                </div>
+              </div>
+              <div className="col-md-3">
+                <div className="text-center p-3 rounded" style={{ background: 'linear-gradient(135deg, #ee0979 0%, #ff6a00 100%)' }}>
+                  <div className="fs-2 text-white mb-2">➖</div>
+                  <h4 className="fw-bold text-white mb-1">{analysis.total_deletions?.toLocaleString() || 0}</h4>
+                  <small className="text-white opacity-75">Lines Deleted</small>
+                </div>
+              </div>
+              <div className="col-md-3">
+                <div className="text-center p-3 rounded" style={{ background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)' }}>
+                  <div className="fs-2 text-white mb-2">⏱️</div>
+                  <h4 className="fw-bold text-white mb-1">
+                    {analysis.avg_time_to_merge_days ? `${analysis.avg_time_to_merge_days}d` : 'N/A'}
+                  </h4>
+                  <small className="text-white opacity-75">Avg Merge Time</small>
+                </div>
+              </div>
+            </div>
+
+            {/* PR Frequency */}
+            {analysis.pr_frequency && (
+              <div className="mb-4">
+                <h5 className="mb-3">
+                  <span className="me-2">📈</span>
+                  PR Frequency Analysis
+                </h5>
+                <div className="row g-3 mb-3">
+                  <div className="col-md-6">
+                    <div className="p-3 bg-light rounded">
+                      <div className="d-flex justify-content-between align-items-center">
+                        <span className="text-muted">Average PRs per Week</span>
+                        <span className="h4 mb-0 fw-bold text-primary">{analysis.pr_frequency.avg_per_week || 0}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="col-md-6">
+                    <div className="p-3 bg-light rounded">
+                      <div className="d-flex justify-content-between align-items-center">
+                        <span className="text-muted">Net Code Change</span>
+                        <span className={`h4 mb-0 fw-bold ${analysis.net_change >= 0 ? 'text-success' : 'text-danger'}`}>
+                          {analysis.net_change >= 0 ? '+' : ''}{analysis.net_change?.toLocaleString() || 0}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* PR Size Distribution */}
+            {analysis.pr_size_distribution && (
+              <div className="mb-4">
+                <h5 className="mb-3">
+                  <span className="me-2">📏</span>
+                  PR Size Distribution
+                </h5>
+                <div className="row g-3">
+                  <div className="col-md-4">
+                    <div className="p-3 border border-success rounded">
+                      <div className="d-flex align-items-center">
+                        <div className="fs-3 me-3">🟢</div>
+                        <div>
+                          <div className="fw-bold">Small PRs</div>
+                          <div className="text-muted small">&lt; 100 lines</div>
+                          <div className="h4 mb-0 text-success">{analysis.pr_size_distribution.small || 0}</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="col-md-4">
+                    <div className="p-3 border border-warning rounded">
+                      <div className="d-flex align-items-center">
+                        <div className="fs-3 me-3">🟡</div>
+                        <div>
+                          <div className="fw-bold">Medium PRs</div>
+                          <div className="text-muted small">100-500 lines</div>
+                          <div className="h4 mb-0 text-warning">{analysis.pr_size_distribution.medium || 0}</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="col-md-4">
+                    <div className="p-3 border border-danger rounded">
+                      <div className="d-flex align-items-center">
+                        <div className="fs-3 me-3">🔴</div>
+                        <div>
+                          <div className="fw-bold">Large PRs</div>
+                          <div className="text-muted small">&gt; 500 lines</div>
+                          <div className="h4 mb-0 text-danger">{analysis.pr_size_distribution.large || 0}</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Merge Time Insights */}
+            {(analysis.fastest_merge || analysis.slowest_merge) && (
+              <div>
+                <h5 className="mb-3">
+                  <span className="me-2">⏰</span>
+                  Merge Time Insights
+                </h5>
+                <div className="row g-3">
+                  {analysis.fastest_merge && (
+                    <div className="col-md-6">
+                      <div className="card border-success">
+                        <div className="card-body">
+                          <div className="d-flex align-items-center mb-2">
+                            <span className="fs-3 me-2">🚀</span>
+                            <h6 className="mb-0 text-success">Fastest Merge</h6>
+                          </div>
+                          <p className="mb-2 small">{analysis.fastest_merge.title}</p>
+                          <div className="d-flex justify-content-between align-items-center">
+                            <span className="badge bg-success">PR #{analysis.fastest_merge.pr_number}</span>
+                            <span className="fw-bold text-success">
+                              {analysis.fastest_merge.days < 1 
+                                ? `${analysis.fastest_merge.hours.toFixed(1)} hours`
+                                : `${analysis.fastest_merge.days.toFixed(1)} days`}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  {analysis.slowest_merge && (
+                    <div className="col-md-6">
+                      <div className="card border-warning">
+                        <div className="card-body">
+                          <div className="d-flex align-items-center mb-2">
+                            <span className="fs-3 me-2">🐢</span>
+                            <h6 className="mb-0 text-warning">Slowest Merge</h6>
+                          </div>
+                          <p className="mb-2 small">{analysis.slowest_merge.title}</p>
+                          <div className="d-flex justify-content-between align-items-center">
+                            <span className="badge bg-warning">PR #{analysis.slowest_merge.pr_number}</span>
+                            <span className="fw-bold text-warning">
+                              {analysis.slowest_merge.days.toFixed(1)} days
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

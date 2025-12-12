@@ -5,6 +5,14 @@ Transform your Git history into epic narratives! Auto-generate visual timelines 
 ![Status](https://img.shields.io/badge/status-active-success.svg)
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 
+## 📸 Screenshots
+
+### Facebook React Repository Analysis
+![Facebook React Analysis](screenshots/facebook.png)
+
+### GraphQL Spec Repository Analysis
+![GraphQL Spec Analysis](screenshots/graphql.png)
+
 ## ✨ Features
 
 - 📖 **Epic D&D-Style Stories** - Transform commit history into legendary tales
@@ -12,6 +20,15 @@ Transform your Git history into epic narratives! Auto-generate visual timelines 
 - ⏳ **Timeline of Legends** - Beautiful animated timeline of commits over time
 - 💾 **Recent Commits** - Detailed view with messages, authors, avatars, and PR links
 - 📊 **Visual Analytics** - Stats cards showing commits, contributors, and activity
+- 🔀 **PR Analytics** - Track pull requests per month, top PR contributors, and merge trends
+- 📈 **Monthly Insights** - Commits per month breakdown with top contributors per period
+- 📊 **Advanced PR Metrics (Last 3 Months)**:
+  - ✅ PR frequency analysis (weekly/monthly trends)
+  - ➕ Total lines added and deleted
+  - ⏱️ Average time to merge PRs
+  - 📏 PR size distribution (small/medium/large)
+  - 🚀 Fastest and slowest PR merges
+  - 📋 Net code change tracking
 - 🎨 **Stunning UI** - Gradient themes, animations, and responsive design
 - 🚀 **Background Processing** - Queue-based analysis with Redis and RQ
 - 💾 **Persistent Storage** - Analysis results stored in Supabase PostgreSQL
@@ -123,30 +140,23 @@ brew services start redis
 redis-server
 ```
 
-### 6. Run the Application
+### 6. Run the Application (Single Command)
 
-Open **3 terminal windows**:
+You can run **all services (backend, worker, frontend, and Redis)** with a single command from the project root:
 
-**Terminal 1: Backend API**
 ```bash
-cd apps/backend
-source venv/bin/activate
-uvicorn api.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-**Terminal 2: Background Worker**
-```bash
-cd apps/backend
-source venv/bin/activate
-export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES  # macOS only
-rq worker --with-scheduler
-```
-
-**Terminal 3: Frontend**
-```bash
-cd apps/frontend
 npm run dev
 ```
+
+This will:
+- Start Redis automatically (if not already running)
+- Launch the FastAPI backend (with hot reload)
+- Start the RQ background worker (with macOS fork safety fix)
+- Launch the React frontend (Vite dev server)
+
+> ℹ️ **No need to open multiple terminals!**
+
+If you prefer manual control, you can still use the 3-terminal method described below.
 
 ### 7. Access the Application
 
@@ -165,6 +175,14 @@ npm run dev
    - Analyzes contributors and timeline
    - Generates D&D-style narrative
    - Displays beautiful visualizations
+   - **NEW:** See PR analytics (PRs per month, top PR contributors, merge trends)
+   - **NEW:** See monthly insights (commits per month, top contributors per month)
+   - **NEW:** Advanced PR metrics for last 3 months:
+     - PR frequency analysis
+     - Lines added/deleted statistics
+     - Average merge time
+     - PR size distribution
+     - Fastest/slowest merge insights
 
 ## 🎯 API Endpoints
 
@@ -192,7 +210,17 @@ Get status and results of a background job
     "repo": "owner/repo",
     "commits_analyzed": 100,
     "story_preview": "🏰 THE CHRONICLES OF...",
-    "analysis": {...},
+    "analysis": {
+      "total": 100,
+      "authors": [{"name": "...", "commits": 50}],
+      "timeline": [{"month": "2025-01", "commits": 20}],
+      "commits_per_month": [{"month": "2025-01", "commits": 20}],
+      "prs_per_month": [{"month": "2025-01", "prs": 5}],
+      "top_pr_contributors": [{"name": "...", "prs": 10}],
+      "monthly_top_contributors": {"2025-01": {"author": "...", "commits": 15}},
+      "total_prs": 25,
+      "latest_commit": "..."
+    },
     "commits": [...]
   }
 }
@@ -215,6 +243,26 @@ Contributor leaderboard with:
 - 🥈 Silver for second place
 - 🥉 Bronze for third place
 - Progress bars showing relative contributions
+
+### PR Analytics
+Comprehensive pull request analytics featuring:
+- 🎯 Total PRs count
+- 📊 Active months tracking
+- 📈 Average PRs per month
+- 📅 PRs per month chart with gradient bars
+- 🌟 Top PR contributors leaderboard with medals
+- Real-time percentage calculations
+
+### Advanced PR Metrics (Last 3 Months)
+Deep dive analytics with:
+- 📋 **PR Count** - Total PRs in last 3 months
+- ➕➖ **Code Changes** - Lines added/deleted with net change
+- ⏱️ **Merge Time** - Average time to merge PRs
+- 📈 **Frequency** - Weekly PR frequency analysis
+- 📏 **Size Distribution** - Small (<100), Medium (100-500), Large (>500 lines)
+- 🚀 **Fastest Merge** - Quickest PR to merge with time
+- 🐢 **Slowest Merge** - Longest PR to merge with time
+- Color-coded cards and visual indicators
 
 ### Timeline of Legends
 Animated timeline showing commit activity over time with:
@@ -242,7 +290,20 @@ REDIS_URL=redis://localhost:6379
 OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES  # macOS only
 SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_KEY=your-anon-key
+GITHUB_TOKEN=your_github_personal_access_token  # Optional but recommended
 ```
+
+> **⚠️ GitHub Rate Limits:**
+> - **Without token**: 60 requests/hour
+> - **With token**: 5,000 requests/hour
+> 
+> **How to get a GitHub token:**
+> 1. Go to GitHub Settings → Developer settings → Personal access tokens → Tokens (classic)
+> 2. Click "Generate new token (classic)"
+> 3. Give it a name (e.g., "Commit Chronicles")
+> 4. Select scope: `public_repo` (read access to public repos)
+> 5. Generate and copy the token
+> 6. Add it to your `.env` file
 
 **Frontend (`apps/frontend/.env`)**
 ```env
@@ -250,6 +311,19 @@ VITE_API_URL=http://localhost:8000
 ```
 
 ## 🐛 Troubleshooting
+
+### GitHub API Rate Limit Exceeded
+**Error:** `403 rate limit exceeded`
+
+**Solution:**
+1. Add a GitHub Personal Access Token to your `.env` file:
+   ```env
+   GITHUB_TOKEN=ghp_your_token_here
+   ```
+2. Get a token from: https://github.com/settings/tokens
+3. Required scope: `public_repo`
+4. This increases your limit from 60 to 5,000 requests/hour
+5. Restart the backend and worker
 
 ### macOS Fork Safety Error
 If you see `objc[XXX]: +[NSNumber initialize] may have been in progress`, add to your environment:
