@@ -1,0 +1,8 @@
+{
+  "name": "@commit-chronicles/eslint-config",
+  "version": "0.0.1",
+  "main": "index.js",
+  "peerDependencies": {
+    "eslint": "^9.0.0"
+  }
+}

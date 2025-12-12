@@ -1,0 +1,8 @@
+fastapi>=0.115.0
+uvicorn[standard]
+redis
+rq
+supabase
+python-dotenv
+httpx
+pydantic-settings
